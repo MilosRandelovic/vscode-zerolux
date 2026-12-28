@@ -1,5 +1,7 @@
 # Change Log
 
+Grouped by the day each pull request was opened, in New Zealand time, newest first; 1.0.3 and earlier are grouped by version. Each release on GitHub lists the entries it shipped.
+
 ## [1.0.3]
 
 - Updated release script

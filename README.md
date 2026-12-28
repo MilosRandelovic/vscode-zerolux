@@ -57,3 +57,7 @@ Contributions are welcome! Please feel free to submit issues and pull requests.
 npm install
 npx vsce package
 ```
+
+### Releasing
+
+No file declares the version: `package.json` says `0.0.0`, and the release workflow writes the version it works out. Label the pull request `semver:major`, `semver:minor` or `semver:patch`, or `semver:none` when it ships nothing, and add its lines to [CHANGELOG.md](CHANGELOG.md) under the day it was opened. A pull request with no semver label counts as minor. After the merge to `main`, the [release workflow](.github/workflows/release.yml) raises the last version by the highest label merged since it, creates the GitHub release, and publishes the extension to the VS Code Marketplace and Open VSX.
