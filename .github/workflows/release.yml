@@ -23,7 +23,7 @@ jobs:
           fetch-tags: true
 
       # From the semver labels of the pull requests merged since the last version tag. When none of them ships anything,
-      # skip is true and no later step runs.
+      # skip is true. Every later step reads it in its if, so a step added here needs one too.
       - name: Work out the next version
         id: version
         uses: MilosRandelovic/ci-actions/actions/git-version-auto@main
