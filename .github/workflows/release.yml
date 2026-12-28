@@ -10,17 +10,11 @@ concurrency:
   group: release
 
 jobs:
-  # The next version, from the semver labels of the pull requests merged since the last version tag. The release job runs
-  # only when one of them ships something.
-  version:
+  release:
     runs-on: ubuntu-latest
     permissions:
-      contents: read
+      contents: write
       pull-requests: read
-    outputs:
-      version: ${{ steps.next.outputs.version }}
-      tag: ${{ steps.next.outputs.tag }}
-      skip: ${{ steps.next.outputs.skip }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
@@ -28,40 +22,37 @@ jobs:
           fetch-depth: 0
           fetch-tags: true
 
+      # From the semver labels of the pull requests merged since the last version tag. When none of them ships anything,
+      # skip is true and no later step runs.
       - name: Work out the next version
-        id: next
+        id: version
         uses: MilosRandelovic/ci-actions/actions/git-version-auto@main
         with:
           github-token: ${{ secrets.GITHUB_TOKEN }}
 
-  release:
-    needs: version
-    if: needs.version.outputs.skip == 'false'
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    env:
-      VERSION: ${{ needs.version.outputs.version }}
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
-          fetch-tags: true
-
       - name: Set up Node and install dependencies
+        if: steps.version.outputs.skip == 'false'
         uses: MilosRandelovic/ci-actions/actions/setup-node@main
         with:
           node-version: '22'
 
       # Written in this checkout only: the committed package.json says 0.0.0.
       - name: Write the version into package.json
+        if: steps.version.outputs.skip == 'false'
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
         run: npm version "$VERSION" --no-git-tag-version
 
       - name: Package VS Code extension
+        if: steps.version.outputs.skip == 'false'
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
         run: npx vsce package --out "zerolux-theme-$VERSION.vsix"
 
       - name: Create release assets
+        if: steps.version.outputs.skip == 'false'
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
         run: |
           # Create tar.gz of the repository
           tar -czf "release-$VERSION.tar.gz" \
@@ -71,21 +62,26 @@ jobs:
             . || true
 
       - name: Create the tag and the GitHub release
+        if: steps.version.outputs.skip == 'false'
         uses: MilosRandelovic/ci-actions/actions/release-github@main
         with:
-          tag: ${{ needs.version.outputs.tag }}
+          tag: ${{ steps.version.outputs.tag }}
           github-token: ${{ secrets.GITHUB_TOKEN }}
           changelog: CHANGELOG.md
           assets: |
-            release-${{ needs.version.outputs.version }}.tar.gz
-            zerolux-theme-${{ needs.version.outputs.version }}.vsix
+            release-${{ steps.version.outputs.version }}.tar.gz
+            zerolux-theme-${{ steps.version.outputs.version }}.vsix
 
       - name: Publish to VS Code Marketplace
+        if: steps.version.outputs.skip == 'false'
         run: npx vsce publish --packagePath "zerolux-theme-$VERSION.vsix"
         env:
+          VERSION: ${{ steps.version.outputs.version }}
           VSCE_PAT: ${{ secrets.AZURE_PAT }}
 
       - name: Publish to Open VSX Marketplace
+        if: steps.version.outputs.skip == 'false'
         run: npx ovsx publish --packagePath "zerolux-theme-$VERSION.vsix"
         env:
+          VERSION: ${{ steps.version.outputs.version }}
           OVSX_PAT: ${{ secrets.OPENVSX_PAT }}
